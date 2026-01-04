@@ -1,0 +1,113 @@
+# Spring Boot配置
+spring:
+  application:
+    name: my-springboot-project
+
+  redis:
+    host: localhost
+    port: 6379
+    password: # 如果没有密码，可省略
+    database: 0
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+
+  # ShardingSphere读写分离配置：一主两从
+  shardingsphere:
+    mode:
+      type: Cluster
+      repository:
+        type: ZooKeeper
+        props:
+          namespace: governance_ds
+          server-lists: hcf.com:2181
+          retryIntervalMilliseconds: 500
+          timeToLiveSeconds: 60
+          maxRetries: 3
+          operationTimeoutMilliseconds: 5000
+      overwrite: false
+    datasource:
+      names: master,slave1,slave2
+      # 主库配置：用于写操作
+      master:
+        type: com.zaxxer.hikari.HikariDataSource
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        jdbc-url: jdbc:mysql://hcf.com:3311/test?useSSL=false&serverTimezone=Asia/Shanghai&failOverReadOnly=false&connectTimeout=10000&socketTimeout=60000
+        username: root
+        password: my&195uyTz&a13u2A
+        minimum-idle: 5
+        maximum-pool-size: 20
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+      # 从库1配置：用于读操作
+      slave1:
+        type: com.zaxxer.hikari.HikariDataSource
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        jdbc-url: jdbc:mysql://hcf.com:3312/test?useSSL=false&serverTimezone=Asia/Shanghai&failOverReadOnly=false&connectTimeout=10000&socketTimeout=60000
+        username: root
+        password: my&195uyTz&a13u2A
+        minimum-idle: 5
+        maximum-pool-size: 20
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+      # 从库2配置：用于读操作
+      slave2:
+        type: com.zaxxer.hikari.HikariDataSource
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        jdbc-url: jdbc:mysql://hcf.com:3313/test?useSSL=false&serverTimezone=Asia/Shanghai&failOverReadOnly=false&connectTimeout=10000&socketTimeout=60000
+        username: root
+        password: my&195uyTz&a13u2A
+        minimum-idle: 5
+        maximum-pool-size: 20
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+    rules:
+      sharding:
+        tables:
+          users:
+            actual-data-nodes: user-ds.users_$->{0..1}
+            table-strategy:
+              standard:
+                sharding-column: phone
+                sharding-algorithm-name: user-phone-hash
+        sharding-algorithms:
+          user-phone-hash:
+            type: HASH_MOD
+            props:
+              sharding-count: 2
+      readwrite-splitting:
+        data-sources:
+          user-ds:
+            static-strategy:
+              write-data-source-name: master
+              read-data-source-names: slave1,slave2
+            load-balancer-name: binlogAware
+        load-balancers:
+          binlogAware:
+            type: BINLOG_AWARE
+    props:
+      sql-show: true
+      sql-simple: false
+      data-source-discovery-enabled: true
+  logging:
+    level:
+      root: INFO
+
+
+
+# MyBatis Plus配置
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.example.entity
+  global-config:
+    db-config:
+      logic-delete-field: status
+      logic-delete-value: 0
+      logic-not-delete-value: 1
